@@ -18,7 +18,8 @@ window.testRoom = async function (room) {
     await transact(id,true,()=>({save:{phase:'submit',players:[],votes:[]}})); return {id};
   };
   if (!/^[0-9a-f-]{36}$/i.test(room)) throw Error('Invalid invitation.');
-  const host=await transact(room,false,r=>({value:!!r}));
+  const local=await transact(room,false,r=>({value:!!r}));
+  const host=local && !new URL(location.href).searchParams.has('guest');
   const tokenKey='one-truth-seat:'+room; let token=sessionStorage.getItem(tokenKey);
   if(!token){token=crypto.randomUUID(); sessionStorage.setItem(tokenKey,token);}
   function apply(who,op,d,isHost=false){return transact(room,op!=='state',r=>{
@@ -41,6 +42,7 @@ window.testRoom = async function (room) {
     else if(isHost&&op==='reveal'&&phase==='vote')r.phase='reveal'; else throw Error('Action not allowed.');
     return {save:r,value:{}};
   });}
+  if(local&&!host)return (op,d)=>apply(token,op,d,false);
   const address='one-truth-'+room; const peer=host?new Peer(address):new Peer();
   peer.on('disconnected',()=>{if(!peer.destroyed) setTimeout(()=>{if(peer.disconnected)peer.reconnect();},2000);});
   if(host)peer.on('connection',conn=>conn.on('data',async msg=>{
@@ -48,8 +50,8 @@ window.testRoom = async function (room) {
     let response; try{response={value:await apply(msg.token,msg.op,msg.data||{})};}catch(e){response={error:e.message};}
     if(conn.open)conn.send({id:msg.id,...response});
   }));
+  if(host){peer.on('error',e=>{document.getElementById('mode').textContent='Remote connection unavailable: '+e.message+'. You can still test with a guest tab.';});return (op,d)=>apply('host',op,d,true);}
   await new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('Cannot reach the room connection service. Try a different network and reload.')),12000);peer.once('open',()=>{clearTimeout(timer);ok();});peer.once('error',e=>{clearTimeout(timer);no(e);});});
-  if(host)return (op,d)=>apply('host',op,d,true);
   let conn, connecting; const pending=new Map();
   async function connect(){if(conn?.open)return conn; if(connecting)return connecting;
     connecting=new Promise((ok,no)=>{const c=peer.connect(address,{reliable:true});const timer=setTimeout(()=>{no(Error('Host unavailable. Keep the host tab open and check your network.'));c.close();},10000);

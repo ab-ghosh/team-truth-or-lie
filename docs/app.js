@@ -34,6 +34,7 @@ function render() {
   $('heading').textContent = collecting ? 'Collecting statements' : voting ? 'Spot the lie' : 'The results are in';
   $('instructions').textContent = collecting ? (me ? 'Your pair is in. Waiting for the host to open voting.' : 'Submit a pair to join this round.') :
     !me && !host ? 'Submissions are closed. Ask your host to include you in the next round.' : voting ? 'Guess the lie for each teammate. You can change your picks until the reveal.' : 'See the lie and the names behind each guess.';
+  $('guestTab').hidden = !host || !testRpc || !collecting;
   $('host').hidden = !host; $('advance').hidden = phase === 'reveal';
   $('advance').textContent = collecting ? 'Close submissions & start voting' : 'End voting & reveal';
   $('advance').disabled = collecting && players.length < 2;
@@ -60,6 +61,7 @@ function render() {
   }
 }
 $('create').onclick = () => act(async () => { const {id} = await rpc('create'); const link = new URL(location.href); link.searchParams.set('room',id); location.assign(link.href); });
+$('guestTab').onclick = () => { const url=new URL(location.href); url.searchParams.set('guest','1'); window.open(url.href,'_blank','noopener'); };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); say('Invite link copied.'); } catch { say('Copy the room URL from your address bar.'); } };
 $('advance').onclick = () => { const next = state.phase==='submit'?'vote':'reveal'; if (confirm(next==='vote'?'Close submissions for everyone?':'Close voting and reveal all names and picks, even if some votes are missing?')) act(()=>rpc(next).then(()=> 'Phase updated.')); };
 $('form').onsubmit = e => { e.preventDefault(); const fields = Object.fromEntries(new FormData(e.target)); act(async () => { await rpc('submit',fields); e.target.reset(); return 'Pair submitted.'; }); };
